@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Now Playing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="card" id="card">
+    <img class="poster" id="poster" alt="" draggable="false" hidden>
+    <div class="drag pywebview-drag-region"></div>
+
+    <button class="close" id="close" aria-label="Quit">&times;</button>
+
+    <!-- Left strip. Only play/pause is drawn; the rest are click areas
+         over the icons painted on the poster. -->
+    <button class="btn" id="prev" aria-label="Previous"></button>
+    <button class="btn" id="play" aria-label="Play or pause">
+      <svg class="icon-play" viewBox="0 0 16 16"><path d="M5 2.2 L13.2 7.1 Q14 8 13.2 8.9 L5 13.8 Q4 14.2 4 13 L4 3 Q4 1.8 5 2.2 Z"/></svg>
+      <svg class="icon-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3.2" height="11" rx="0.8"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="0.8"/></svg>
+    </button>
+    <button class="btn" id="next" aria-label="Next"></button>
+    <button class="btn" id="shuffle" aria-label="Shuffle"></button>
+    <button class="btn" id="repeat" aria-label="Repeat"></button>
+
+    <div class="cover"><img id="cover" alt="" draggable="false"></div>
+
+    <div class="info" id="info">
+      <div class="title" id="title"><span id="title-text">Connecting…</span></div>
+      <div class="artist" id="artist"></div>
+      <div class="album" id="album"></div>
+
+      <div class="bar" id="bar">
+        <div class="track"><div class="fill" id="fill"></div></div>
+      </div>
+      <span class="time time-current" id="time-current">00:00</span>
+      <span class="time time-total" id="time-total">00:00</span>
+    </div>
+
+    <div class="gif"><img id="gif" alt="" draggable="false" hidden></div>
+  </div>
+
+  <script>
+    // Short-hand for grabbing an element by its id
+    function el(id) {
+      return document.getElementById(id);
+    }
+
+    // Playback state. Spotify is only asked once a second; in between,
+    // the page works out the position itself so the bar glides.
+    let isPlaying = false;
+    let isShuffling = false;
+    let isRepeating = false;
+    let progressMs = 0;
+    let durationMs = 0;
+    let lastSync = performance.now();
+    let currentCoverUrl = null;
+    let currentTitle = null;
+
+    // 84000 -> "01:24"
+    function formatTime(ms) {
+      const totalSeconds = Math.floor(ms / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    }
+
+    // Best estimate of the playback position right now
+    function currentMs() {
+      let ms = progressMs;
+      if (isPlaying) {
+        ms += performance.now() - lastSync;
+      }
+      if (ms > durationMs) {
+        ms = durationMs;
+      }
+      return ms;
+    }
+
+    // Runs every animation frame (~60 times a second)
+    function render() {
+      if (durationMs > 0) {
+        const ms = currentMs();
+        el('fill').style.width = (ms / durationMs) * 100 + '%';
+        el('time-current').textContent = formatTime(ms);
+        el('time-total').textContent = formatTime(durationMs);
+      } else {
+        el('fill').style.width = '0';
+        el('time-current').textContent = '00:00';
+        el('time-total').textContent = '00:00';
+      }
+      requestAnimationFrame(render);
+    }
+
+    function showButtonStates() {
+      el('play').classList.toggle('playing', isPlaying);
+      el('shuffle').classList.toggle('on', isShuffling);
+      el('repeat').classList.toggle('on', isRepeating);
+    }
+
+    function setCover(url) {
+      if (url === currentCoverUrl) {
+        return;
+      }
+      currentCoverUrl = url;
+      const img = el('cover');
+      img.classList.remove('loaded');
+      if (url) {
+        img.src = url;
+      } else {
+        img.removeAttribute('src');
+      }
+    }
+
+    // Titles too long for the space slide back and forth instead of being cut
+    function updateMarquee() {
+      const box = el('title');
+      const overflow = el('title-text').offsetWidth - box.clientWidth;
+      if (overflow > 0) {
+        box.style.setProperty('--shift', -overflow + 'px');
+        box.style.setProperty('--marquee-time', 2 + overflow / 30 + 's');
+        box.classList.add('marquee');
+      } else {
+        box.classList.remove('marquee');
+      }
+    }
+
+    function setText(title, artist, album) {
+      el('title-text').textContent = title;
+      el('artist').textContent = artist;
+      el('album').textContent = album;
+
+      // Replay the little slide-in when the song changes
+      if (title !== currentTitle) {
+        currentTitle = title;
+        const info = el('info');
+        info.classList.remove('swap');
+        void info.offsetWidth;   // forces the browser to restart the animation
+        info.classList.add('swap');
+        updateMarquee();
+      }
+    }
+
+    function applyTrack(track) {
+      if (track) {
+        setText(track.title, track.artist, track.album);
+        setCover(track.cover_url);
+        isPlaying = track.is_playing;
+        isShuffling = track.shuffling;
+        isRepeating = track.repeating;
+        progressMs = track.progress_ms;
+        durationMs = track.duration_ms;
+      } else {
+        setText('No music yet', 'Open Spotify', 'and play something');
+        setCover(null);
+        isPlaying = false;
+        progressMs = 0;
+        durationMs = 0;
+      }
+      lastSync = performance.now();
+      showButtonStates();
+    }
+
+    // Ask Python what's playing, then schedule the next ask
+    async function poll() {
+      try {
+        const track = await pywebview.api.get_track();
+        applyTrack(track);
+      } catch (error) {
+        console.log('Poll error: ' + error);
+      }
+      setTimeout(poll, 1000);
+    }
+
+    // --- Controls -----------------------------------------------------
+    el('play').addEventListener('click', function () {
+      if (durationMs <= 0) {
+        return;
+      }
+      // Update the icon straight away instead of waiting for the next poll
+      progressMs = currentMs();
+      lastSync = performance.now();
+      isPlaying = !isPlaying;
+      showButtonStates();
+      pywebview.api.toggle_play();
+    });
+
+    el('prev').addEventListener('click', function () {
+      pywebview.api.previous_track();
+    });
+
+    el('next').addEventListener('click', function () {
+      pywebview.api.next_track();
+    });
+
+    el('shuffle').addEventListener('click', function () {
+      isShuffling = !isShuffling;
+      showButtonStates();
+      pywebview.api.toggle_shuffle();
+    });
+
+    el('repeat').addEventListener('click', function () {
+      isRepeating = !isRepeating;
+      showButtonStates();
+      pywebview.api.toggle_repeat();
+    });
+
+    // Click the progress bar to seek
+    el('bar').addEventListener('click', function (event) {
+      if (durationMs <= 0) {
+        return;
+      }
+      const bar = el('bar').getBoundingClientRect();
+      let fraction = (event.clientX - bar.left) / bar.width;
+      fraction = Math.min(Math.max(fraction, 0), 1);
+      progressMs = durationMs * fraction;
+      lastSync = performance.now();
+      pywebview.api.seek(progressMs / 1000);
+    });
+
+    el('close').addEventListener('click', function () {
+      pywebview.api.quit();
+    });
+
+    el('cover').addEventListener('load', function () {
+      el('cover').classList.add('loaded');
+    });
+
+    // No browser right-click menu on a widget
+    document.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+    });
+
+    // --- Start-up -----------------------------------------------------
+    // pywebview fires this event once pywebview.api is ready to use
+    window.addEventListener('pywebviewready', async function () {
+      const config = await pywebview.api.get_config();
+
+      if (config.poster) {
+        el('poster').src = config.poster;
+        el('poster').hidden = false;
+      }
+      if (config.gif) {
+        el('gif').src = config.gif;
+        el('gif').hidden = false;
+      }
+
+      // Measure again once the pixel font has loaded (it changes text widths)
+      document.fonts.ready.then(updateMarquee);
+
+      poll();
+      requestAnimationFrame(render);
+    });
+  </script>
+</body>
+</html>
