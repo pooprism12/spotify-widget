@@ -52,12 +52,18 @@ Open Spotify and play something first. The widget appears in the bottom-right co
 ## Build the .app
 
 ```bash
+cd ~/Downloads/spoti
 source .venv/bin/activate
-pyinstaller togepi.spec
+pip install pywebview pyinstaller   # first time only
+pyinstaller --noconfirm togepi.spec # --noconfirm overwrites an old build
 open dist/togepi.app
 ```
 
-The spec uses `togepi.icns` as the icon, so keep that file in the folder.
+- The result is `dist/togepi.app`; drag it into `/Applications` if you like.
+- The spec uses `togepi.icns` as the icon, so keep that file in the folder. The HTML/CSS and images (`index.html`, `style.css`, `mew.gif`, `spotiposter.png`) are bundled automatically.
+- After any code change, run `pyinstaller --noconfirm togepi.spec` again.
+- If the icon doesn't update, macOS has cached it: run `touch dist/togepi.app` or `killall Dock`.
+- Each rebuild is a new binary, so macOS may ask for the Spotify Automation permission again (see below).
 
 ## Permissions (important)
 
@@ -82,5 +88,6 @@ Without this, the widget shows nothing and the buttons do nothing.
 ## Troubleshooting
 
 - **Blank / "nothing playing":** Spotify must be running and a track loaded; check the Automation permission above.
+- **App crashed when pressing ×:** fixed in `widget.py` (`quit()` now closes from a timer thread and exits with `os._exit(0)`). Rebuild the app with `pyinstaller --noconfirm togepi.spec` to get the fix.
 - **`Can't find index.html`:** run `python widget.py` from the project folder with all files present.
 - **`ModuleNotFoundError: webview`:** activate the venv and run `pip install pywebview`.

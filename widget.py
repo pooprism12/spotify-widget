@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import threading
 from typing import Optional, Dict
 
 import webview  # pip install pywebview
@@ -154,8 +155,15 @@ class Api:
         spotify_command(f'set player position to {float(seconds):.2f}')
 
     def quit(self):
-        if self._window:
-            self._window.destroy()
+        # Close from a separate timer thread, then hard-exit so Cocoa
+        # can't crash while tearing down the window off the main thread
+        def _close():
+            try:
+                if self._window:
+                    self._window.destroy()
+            finally:
+                os._exit(0)
+        threading.Timer(0.1, _close).start()
 
 
 if __name__ == "__main__":
