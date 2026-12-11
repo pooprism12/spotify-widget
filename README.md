@@ -33,10 +33,17 @@ Nothing else comes from brew – everything else is a Python package (below).
 
 ```bash
 cd ~/Downloads/spoti
-python3.13 -m venv .venv
+/usr/local/bin/python3.13 -m venv .venv   # or: python3.13 -m venv .venv
 source .venv/bin/activate
-pip install pywebview pyinstaller
+python --version                            # must say 3.13.x
+python -m pip install pywebview pyinstaller
 ```
+
+> **Use Python 3.13, not plain `python3`.** On some Macs `python3` points to a newer
+> version (e.g. 3.15) that pywebview/PyObjC may not support yet.
+> Always install with `python -m pip` (not bare `pip`) so packages go into the active venv.
+> If you copied the project from another folder, delete and recreate `.venv` – a copied
+> venv still points at the old project.
 
 ## Run from source
 
@@ -54,14 +61,15 @@ Open Spotify and play something first. The widget appears in the bottom-right co
 ```bash
 cd ~/Downloads/spoti
 source .venv/bin/activate
-pip install pywebview pyinstaller   # first time only
-pyinstaller --noconfirm togepi.spec # --noconfirm overwrites an old build
+python -m pip install pywebview pyinstaller   # first time only
+python -m PyInstaller --noconfirm togepi.spec # --noconfirm overwrites an old build
 open dist/togepi.app
 ```
 
 - The result is `dist/togepi.app`; drag it into `/Applications` if you like.
 - The spec uses `togepi.icns` as the icon, so keep that file in the folder. The HTML/CSS and images (`index.html`, `style.css`, `mew.gif`, `spotiposter.png`) are bundled automatically.
-- After any code change, run `pyinstaller --noconfirm togepi.spec` again.
+- After any code change, run `python -m PyInstaller --noconfirm togepi.spec` again.
+- The module name is case-sensitive: `python -m PyInstaller` works, `python -m pyinstaller` does not.
 - If the icon doesn't update, macOS has cached it: run `touch dist/togepi.app` or `killall Dock`.
 - Each rebuild is a new binary, so macOS may ask for the Spotify Automation permission again (see below).
 
@@ -88,6 +96,7 @@ Without this, the widget shows nothing and the buttons do nothing.
 ## Troubleshooting
 
 - **Blank / "nothing playing":** Spotify must be running and a track loaded; check the Automation permission above.
-- **App crashed when pressing ×:** fixed in `widget.py` (`quit()` now closes from a timer thread and exits with `os._exit(0)`). Rebuild the app with `pyinstaller --noconfirm togepi.spec` to get the fix.
+- **App crashed when pressing ×:** fixed in `widget.py` (`quit()` now closes from a timer thread and exits with `os._exit(0)`). Rebuild the app with `python -m PyInstaller --noconfirm togepi.spec` to get the fix.
 - **`Can't find index.html`:** run `python widget.py` from the project folder with all files present.
-- **`ModuleNotFoundError: webview`:** activate the venv and run `pip install pywebview`.
+- **`ModuleNotFoundError: webview`:** activate the venv and run `python -m pip install pywebview`. If it still fails, check `python --version` (should be 3.13) and recreate the venv as described above.
+- **`No module named pyinstaller`:** the module is `PyInstaller` (capital P and I): `python -m PyInstaller ...`, and make sure it's installed in the active venv.
