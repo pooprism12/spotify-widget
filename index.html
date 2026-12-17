@@ -178,6 +178,7 @@
 
     function showVolume() {
       el('vol-fill').style.width = volume + '%';
+      el('vol-fill').style.setProperty('--vol', Math.max(volume, 1));
       el('vol-knob').style.left = volume + '%';
       el('vol-pct').textContent = volume + '%';
       el('vol-icon').textContent = volume === 0 ? '🔇' : (volume < 50 ? '🔉' : '🔊');

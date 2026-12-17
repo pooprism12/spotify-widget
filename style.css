@@ -355,7 +355,13 @@ body {
   position: absolute; left: 0; right: 0; top: 6px; height: 4px;
   border-radius: 3px; background: var(--track);
 }
-.vol-fill { height: 100%; border-radius: 3px; background: var(--accent); width: 0; }
+.vol-fill {
+  height: 100%; width: 0; border-radius: 3px;
+  /* gradient is stretched over the WHOLE track, so the colour shows how loud it is */
+  background: linear-gradient(90deg, #FF8FB1, #E5484D 50%, #4D7CFE);
+  background-size: calc(10000% / var(--vol, 100)) 100%;
+  background-repeat: no-repeat;
+}
 .vol-knob {
   position: absolute; top: 3px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--ink); transform: translateX(-50%); left: 0;
