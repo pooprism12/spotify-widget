@@ -342,8 +342,8 @@ body {
 .vol {
   position: absolute;
   left: 14px;
+  right: 14px;
   top: 567px;
-  width: 340px;
   height: 16px;
   display: flex;
   align-items: center;
