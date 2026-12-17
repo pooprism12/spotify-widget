@@ -343,16 +343,24 @@ body {
   position: absolute;
   left: 14px;
   right: 14px;
-  top: 567px;
+  top: 570px;
   height: 16px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.vol-icon { font-size: 9px; line-height: 1; }
+.vol-icon { width: 12px; height: 12px; flex: none; color: var(--ink); }
+.vol-icon .spk { fill: currentColor; }
+.vol-icon .w1, .vol-icon .w2, .vol-icon .mute {
+  fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round;
+}
+.vol-icon .mute { display: none; }
+.vol-icon.low .w2 { display: none; }
+.vol-icon.muted .w1, .vol-icon.muted .w2 { display: none; }
+.vol-icon.muted .mute { display: block; }
 .vol-bar { position: relative; flex: 1; height: 16px; cursor: pointer; }
 .vol-track {
-  position: absolute; left: 0; right: 0; top: 6px; height: 4px;
+  position: absolute; left: 0; right: 0; top: 6.5px; height: 3px;
   border-radius: 3px; background: var(--track);
 }
 .vol-fill {
@@ -363,10 +371,9 @@ body {
   background-repeat: no-repeat;
 }
 .vol-knob {
-  position: absolute; top: 3px; width: 10px; height: 10px; border-radius: 50%;
+  position: absolute; top: 5px; width: 6px; height: 6px; border-radius: 50%;
   background: var(--ink); transform: translateX(-50%); left: 0;
 }
-.vol-pct { width: 24px; text-align: right; font-size: 7.5px; font-weight: 700; }
 
 
 .cover { pointer-events: auto; cursor: pointer; }

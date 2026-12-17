@@ -30,12 +30,16 @@
     <button class="btn" id="link" aria-label="Copy song link" title="Copy song link (L)"></button>
 
     <div class="vol" id="vol">
-      <span class="vol-icon" id="vol-icon">🔊</span>
+      <svg class="vol-icon" id="vol-icon" viewBox="0 0 16 16">
+        <path class="spk" d="M2 6h2.6L8 3v10L4.6 10H2z"/>
+        <path class="w1" d="M10.2 6.2c.9.9.9 2.7 0 3.6"/>
+        <path class="w2" d="M11.9 4.5c1.8 1.8 1.8 5.2 0 7"/>
+        <path class="mute" d="M10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>
+      </svg>
       <div class="vol-bar" id="vol-bar">
         <div class="vol-track"><div class="vol-fill" id="vol-fill"></div></div>
         <div class="vol-knob" id="vol-knob"></div>
       </div>
-      <span class="vol-pct" id="vol-pct">0%</span>
     </div>
 
     <div class="cover" id="cover-box" title="Open Spotify"><img id="cover" alt="" draggable="false"></div>
@@ -180,8 +184,9 @@
       el('vol-fill').style.width = volume + '%';
       el('vol-fill').style.setProperty('--vol', Math.max(volume, 1));
       el('vol-knob').style.left = volume + '%';
-      el('vol-pct').textContent = volume + '%';
-      el('vol-icon').textContent = volume === 0 ? '🔇' : (volume < 50 ? '🔉' : '🔊');
+      const icon = el('vol-icon');
+      icon.classList.toggle('muted', volume === 0);
+      icon.classList.toggle('low', volume > 0 && volume < 50);
     }
 
     function setVolume(v) {
