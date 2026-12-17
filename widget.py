@@ -84,11 +84,14 @@ class Api:
 
     def __init__(self):
         self._window = None
-        # Volume changes arrive many times a second while dragging the slider.
-        # Spotify answers AppleScript one request at a time, so we only ever
-        # keep the LATEST wanted value and apply it from a single worker.
+        
+        # lock for controlling volume changes
         self._vol_lock = threading.Lock()
+
+        # target volume for the worker to apply
         self._vol_target = None
+
+        # flag indicating if the worker is currently applying the volume
         self._vol_busy = False
 
     def get_config(self) -> Dict:
@@ -236,8 +239,7 @@ class Api:
             self._window.resize(WIDTH, MINI_HEIGHT if mini else HEIGHT)
 
     def quit(self):
-        # Close from a separate timer thread, then hard-exit so Cocoa
-        # can't crash while tearing down the window off the main thread
+        # close window and exit app
         def _close():
             try:
                 if self._window:
@@ -248,7 +250,7 @@ class Api:
 
 
 if __name__ == "__main__":
-    # The page files must sit in the same folder as this script
+    # check that the required page files exist
     for name in ['index.html', 'style.css']:
         if not existing_file(name):
             print(f"Can't find {name} in {BASE_DIR}")
@@ -259,8 +261,7 @@ if __name__ == "__main__":
     state = load_state()
     start_height = MINI_HEIGHT if state.get('mini') else HEIGHT
 
-    # Last saved position if it is still on screen, otherwise the
-    # bottom-right corner of the main screen (centred if that can't be worked out)
+    # determines the initial position of the window
     x = None
     y = None
     try:
