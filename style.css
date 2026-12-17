@@ -410,30 +410,44 @@ body {
 .card.idle { opacity: 0.4; filter: grayscale(0.7); }
 .card.idle:hover { opacity: 0.9; filter: none; }
 
-/* --- Mini bar (double-click the background to toggle) --------------- */
-.card.mini { height: 80px; border-left: 6px solid var(--accent); }
+/* --- Mini bar (double-click the background, or press M) --------------
+   Everything the full poster draws is hidden; the widget is a plain 80px bar. */
+.card.mini {
+  height: 80px;
+  background: var(--paper);
+  border-left: 6px solid var(--accent);
+}
 .card.mini .poster,
 .card.mini .gif,
+.card.mini .vol,
+.card.mini .keys,
+.card.mini .album,
 .card.mini #shuffle,
 .card.mini #repeat,
-.card.mini .vol,
-.card.mini .album,
+.card.mini #link { display: none; }
 
-.card.mini { background: var(--paper); }
-.card.mini .cover { left: 8px; top: 8px; width: 62px; height: 62px; }
-.card.mini .info { left: 80px; top: 8px; width: 230px; height: 66px; }
-.card.mini .title { font-size: 11px; line-height: 13px; top: 2px; }
-.card.mini .artist { top: 22px; }
-.card.mini .bar { top: 38px; }
-.card.mini .time { top: 54px; }
-.card.mini #prev  { left: 322px; top: 25px; width: 28px; height: 28px; background: rgba(0,0,0,.08); }
-.card.mini #play  { left: 354px; top: 20px; width: 36px; height: 36px; }
-.card.mini #next  { left: 394px; top: 25px; width: 20px; height: 28px; background: rgba(0,0,0,.08); }
-.card.mini #prev::before, .card.mini #next::before { font-size: 10px; }
-.card.mini #prev::before { content: "\23EE"; }
-.card.mini #next::before { content: "\23ED"; }
+.card.mini .cover { left: 8px; top: 9px; width: 62px; height: 62px; }
+.card.mini .info  { left: 80px; top: 8px; width: 205px; height: 66px; }
+.card.mini .title  { top: 4px; font-size: 11px; line-height: 13px; }
+.card.mini .artist { top: 23px; }
+.card.mini .bar    { top: 36px; }
+.card.mini .time   { top: 53px; }
+
+.card.mini #prev,
+.card.mini #next {
+  top: 24px; width: 30px; height: 32px;
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.07);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px 14px;
+}
+.card.mini #prev { left: 298px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='2.5' y='3' width='2' height='10' rx='.6'/><path d='M13.5 3.2v9.6c0 .5-.5.8-1 .5L6 8.5c-.4-.3-.4-.7 0-1l6.5-4.8c.5-.3 1 0 1 .5z'/></svg>"); }
+.card.mini #next { left: 376px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='11.5' y='3' width='2' height='10' rx='.6'/><path d='M2.5 3.2v9.6c0 .5.5.8 1 .5L10 8.5c.4-.3.4-.7 0-1L3.5 2.7c-.5-.3-1 0-1 .5z'/></svg>"); }
+.card.mini #prev:hover, .card.mini #next:hover { background-color: rgba(0, 0, 0, 0.14); }
+.card.mini #play { left: 332px; top: 20px; width: 40px; height: 40px; }
 .card.mini .close { right: 4px; top: 4px; }
-
+.card.mini .toast { bottom: 4px; }
 
 /* Shuffle / repeat are drawn here (not on the poster) so they can turn
    Spotify-green when switched on. The flat yellow patch hides the poster icon. */
