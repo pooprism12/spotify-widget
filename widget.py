@@ -7,7 +7,6 @@ from typing import Optional, Dict
 
 import webview  # pip install pywebview
 
-
 # ---------------------------------------------------------------------------
 # SETTINGS
 # ---------------------------------------------------------------------------
@@ -26,7 +25,6 @@ STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 # Folder holding index.html, style.css, the poster and the gif.
 # Inside a packaged .app, PyInstaller unpacks them to sys._MEIPASS instead.
 BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-
 
 def run_applescript(script: str) -> str:
     """Execute AppleScript and return the result"""
