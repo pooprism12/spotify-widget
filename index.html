@@ -92,6 +92,7 @@
     let currentTitle = null;
     let volume = 50;
     let volumeDragging = false;
+    let playToggledAt = -99999;  // when WE last flipped play/pause
     let volumeSetAt = 0;        // when we last changed it ourselves
     let lastMusicAt = performance.now();
     const IDLE_AFTER_MS = 60000;
@@ -236,11 +237,15 @@
         }
         setText(track.title, track.artist, track.album);
         setCover(track.cover_url);
-        isPlaying = track.is_playing;
         isShuffling = track.shuffling;
         isRepeating = track.repeating;
-        progressMs = track.progress_ms;
         durationMs = track.duration_ms;
+        // A poll that was already in flight when we pressed play/pause carries the
+        // OLD state; trust our own toggle for a moment instead of flickering back.
+        if (performance.now() - playToggledAt > 2000) {
+          isPlaying = track.is_playing;
+          progressMs = track.progress_ms;
+        }
       } else {
         if (performance.now() - lastMusicAt > IDLE_AFTER_MS) {
           el('card').classList.add('idle');
@@ -275,6 +280,7 @@
       progressMs = currentMs();
       lastSync = performance.now();
       isPlaying = !isPlaying;
+      playToggledAt = performance.now();
       showButtonStates();
       pywebview.api.toggle_play();
     });
@@ -346,9 +352,21 @@
       setMini(!el('card').classList.contains('mini'));
     });
 
+    // A button that was clicked keeps keyboard focus, and then Space would ALSO
+    // "click" it natively (on key release) on top of our own handler = double toggle.
+    document.addEventListener('click', function (event) {
+      const button = event.target.closest('button');
+      if (button) { button.blur(); }
+    });
+    document.addEventListener('keyup', function (event) {
+      if (event.key === ' ') { event.preventDefault(); }
+    });
+
     // --- Hotkeys (work while the widget is the focused window) ---------
     document.addEventListener('keydown', function (event) {
       if (event.metaKey || event.ctrlKey || event.altKey) { return; }
+      // Holding a key fires keydown over and over: only react once per press
+      if (event.repeat) { event.preventDefault(); return; }
       const key = event.key;
       const lower = key.toLowerCase();
       // Swallow the key ourselves: otherwise macOS plays its "error" beep
