@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +17,11 @@ GIF_FILES = ['mew.gif']       # gif shown in the yellow box at the top
 # Must match the .card size in style.css
 WIDTH = 420
 HEIGHT = 590
+MINI_HEIGHT = 80     # height of the compact "mini bar" mode
+
+# Window position / mode are remembered between launches
+STATE_DIR = os.path.expanduser('~/Library/Application Support/Togepi')
+STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 
 # Folder holding index.html, style.css, the poster and the gif.
 # Inside a packaged .app, PyInstaller unpacks them to sys._MEIPASS instead.
@@ -42,6 +48,25 @@ def spotify_command(command: str):
     run_applescript(f'if application "Spotify" is running then tell application "Spotify" to {command}')
 
 
+def load_state() -> Dict:
+    try:
+        with open(STATE_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(**changes):
+    state = load_state()
+    state.update(changes)
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(STATE_FILE, 'w') as f:
+            json.dump(state, f)
+    except Exception as e:
+        print(f"Could not save state: {e}")
+
+
 def existing_file(name: str) -> Optional[str]:
     """Return name if that file sits next to this script, otherwise None"""
     if os.path.exists(os.path.join(BASE_DIR, name)):
@@ -59,6 +84,12 @@ class Api:
 
     def __init__(self):
         self._window = None
+        # Volume changes arrive many times a second while dragging the slider.
+        # Spotify answers AppleScript one request at a time, so we only ever
+        # keep the LATEST wanted value and apply it from a single worker.
+        self._vol_lock = threading.Lock()
+        self._vol_target = None
+        self._vol_busy = False
 
     def get_config(self) -> Dict:
         """One-off settings the page needs when it loads"""
@@ -77,6 +108,7 @@ class Api:
         return {
             'poster': poster,
             'gif': gif,
+            'mini': bool(load_state().get('mini', False)),
         }
 
     def get_track(self) -> Optional[Dict]:
@@ -98,8 +130,9 @@ class Api:
                         set trackArt to artwork url of current track
                         set isShuffling to shuffling
                         set isRepeating to repeating
+                        set vol to sound volume
 
-                        return trackName & d & trackArtist & d & trackAlbum & d & isPlaying & d & trackPosition & d & trackDuration & d & trackArt & d & isShuffling & d & isRepeating
+                        return trackName & d & trackArtist & d & trackAlbum & d & isPlaying & d & trackPosition & d & trackDuration & d & trackArt & d & isShuffling & d & isRepeating & d & vol
                     end if
                 end try
             end tell
@@ -114,7 +147,7 @@ class Api:
 
         try:
             parts = result.split("\x1f")
-            if len(parts) == 9:
+            if len(parts) == 10:
                 progress = parts[4].replace(',', '.')
                 duration = parts[5].replace(',', '.')
 
@@ -129,6 +162,7 @@ class Api:
                     'cover_url': parts[6],
                     'shuffling': parts[7] == 'true',
                     'repeating': parts[8] == 'true',
+                    'volume': int(float(parts[9].replace(',', '.'))),
                 }
         except Exception as e:
             print(f"Parse error: {e}")
@@ -154,6 +188,53 @@ class Api:
         """Jump to a position in the current track"""
         spotify_command(f'set player position to {float(seconds):.2f}')
 
+    def set_volume(self, percent: float):
+        """Spotify volume, 0-100 (calls are coalesced: latest value wins)"""
+        with self._vol_lock:
+            self._vol_target = max(0, min(100, int(percent)))
+            if self._vol_busy:
+                return
+            self._vol_busy = True
+        threading.Thread(target=self._volume_worker, daemon=True).start()
+
+    def _volume_worker(self):
+        while True:
+            with self._vol_lock:
+                value = self._vol_target
+                self._vol_target = None
+                if value is None:
+                    self._vol_busy = False
+                    return
+            spotify_command(f'set sound volume to {value}')
+
+    def activate_spotify(self):
+        """Bring the Spotify app to the front"""
+        run_applescript('tell application "Spotify" to activate')
+
+    def copy_link(self) -> bool:
+        """Copy the share link of the current track to the clipboard"""
+        uri = run_applescript(
+            'if application "Spotify" is running then '
+            'tell application "Spotify" to return spotify url of current track'
+        )
+        # spotify:track:ID -> https://open.spotify.com/track/ID
+        parts = uri.split(':')
+        if len(parts) != 3 or parts[0] != 'spotify' or parts[1] == 'local':
+            return False
+        link = f'https://open.spotify.com/{parts[1]}/{parts[2]}'
+        try:
+            subprocess.run(['pbcopy'], input=link, text=True, timeout=5)
+            return True
+        except Exception as e:
+            print(f"Copy error: {e}")
+            return False
+
+    def set_mini(self, mini: bool):
+        """Switch between the full poster and the compact bar"""
+        save_state(mini=bool(mini))
+        if self._window:
+            self._window.resize(WIDTH, MINI_HEIGHT if mini else HEIGHT)
+
     def quit(self):
         # Close from a separate timer thread, then hard-exit so Cocoa
         # can't crash while tearing down the window off the main thread
@@ -175,14 +256,21 @@ if __name__ == "__main__":
             raise SystemExit(1)
 
     api = Api()
+    state = load_state()
+    start_height = MINI_HEIGHT if state.get('mini') else HEIGHT
 
-    # Bottom-right corner of the main screen (centred if that can't be worked out)
+    # Last saved position if it is still on screen, otherwise the
+    # bottom-right corner of the main screen (centred if that can't be worked out)
     x = None
     y = None
     try:
         screen = webview.screens[0]
         x = screen.width - WIDTH - 40
         y = screen.height - HEIGHT - 100
+        sx, sy = state.get('x'), state.get('y')
+        if isinstance(sx, int) and isinstance(sy, int) \
+                and 0 <= sx <= screen.width - 100 and 0 <= sy <= screen.height - 60:
+            x, y = sx, sy
     except Exception as e:
         print(f"Screen size error: {e}")
 
@@ -191,7 +279,7 @@ if __name__ == "__main__":
         url=os.path.join(BASE_DIR, 'index.html'),
         js_api=api,
         width=WIDTH,
-        height=HEIGHT,
+        height=start_height,
         x=x,
         y=y,
         frameless=True,      # no title bar
@@ -200,4 +288,9 @@ if __name__ == "__main__":
         resizable=False,
         transparent=True,    # lets the rounded corners show the desktop behind
     )
+
+    def on_moved(new_x, new_y):
+        save_state(x=int(new_x), y=int(new_y))
+
+    api._window.events.moved += on_moved
     webview.start()

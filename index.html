@@ -20,10 +20,25 @@
       <svg class="icon-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3.2" height="11" rx="0.8"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="0.8"/></svg>
     </button>
     <button class="btn" id="next" aria-label="Next"></button>
-    <button class="btn" id="shuffle" aria-label="Shuffle"></button>
-    <button class="btn" id="repeat" aria-label="Repeat"></button>
+    <button class="btn" id="shuffle" aria-label="Shuffle">
+      <svg viewBox="0 0 16 16"><path d="M1.5 4.5h2.2c2.2 0 3.3 1.5 4.3 3.5s2.1 3.5 4.3 3.5h1.5M1.5 11.5h2.2c1.2 0 2.1-.5 2.8-1.4M9.5 5.6c.7-.7 1.5-1.1 2.5-1.1h1.5M12 2.5l2.3 2-2.3 2M12 9.5l2.3 2-2.3 2"/></svg>
+    </button>
+    <button class="btn" id="repeat" aria-label="Repeat">
+      <svg viewBox="0 0 16 16"><path d="M3 7.5V6.5C3 5.1 4.1 4 5.5 4H13M11 2l2.3 2L11 6M13 8.5v1c0 1.4-1.1 2.5-2.5 2.5H3M5 10l-2.3 2L5 14"/></svg>
+    </button>
+    <!-- Invisible click area over the Togepi sprite on the poster: copies the song link -->
+    <button class="btn" id="link" aria-label="Copy song link" title="Copy song link (L)"></button>
 
-    <div class="cover"><img id="cover" alt="" draggable="false"></div>
+    <div class="vol" id="vol">
+      <span class="vol-icon" id="vol-icon">🔊</span>
+      <div class="vol-bar" id="vol-bar">
+        <div class="vol-track"><div class="vol-fill" id="vol-fill"></div></div>
+        <div class="vol-knob" id="vol-knob"></div>
+      </div>
+      <span class="vol-pct" id="vol-pct">0%</span>
+    </div>
+
+    <div class="cover" id="cover-box" title="Open Spotify"><img id="cover" alt="" draggable="false"></div>
 
     <div class="info" id="info">
       <div class="title" id="title"><span id="title-text">Connecting…</span></div>
@@ -38,6 +53,21 @@
     </div>
 
     <div class="gif"><img id="gif" alt="" draggable="false" hidden></div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="keys" id="keys">
+      <h4>HOTKEYS</h4>
+      <b>Space</b><span>Play / pause</span>
+      <b>&larr; &rarr;</b><span>Seek -5s / +5s</span>
+      <b>N / P</b><span>Next / previous track</span>
+      <b>&uarr; &darr;</b><span>Volume up / down</span>
+      <b>S / R</b><span>Shuffle / repeat</span>
+      <b>L</b><span>Copy song link</span>
+      <b>M</b><span>Mini bar on / off</span>
+      <b>? / Esc</b><span>This sheet / close it</span>
+      <b>Q</b><span>Quit</span>
+    </div>
   </div>
 
   <script>
@@ -56,6 +86,11 @@
     let lastSync = performance.now();
     let currentCoverUrl = null;
     let currentTitle = null;
+    let volume = 50;
+    let volumeDragging = false;
+    let volumeSetAt = 0;        // when we last changed it ourselves
+    let lastMusicAt = performance.now();
+    const IDLE_AFTER_MS = 60000;
 
     // 84000 -> "01:24"
     function formatTime(ms) {
@@ -141,8 +176,58 @@
       }
     }
 
+    function showVolume() {
+      el('vol-fill').style.width = volume + '%';
+      el('vol-knob').style.left = volume + '%';
+      el('vol-pct').textContent = volume + '%';
+      el('vol-icon').textContent = volume === 0 ? '🔇' : (volume < 50 ? '🔉' : '🔊');
+    }
+
+    function setVolume(v) {
+      volume = Math.min(100, Math.max(0, Math.round(v)));
+      volumeSetAt = performance.now();
+      showVolume();
+      sendVolumeSoon();
+    }
+
+    // The slider moves instantly; Spotify is only told ~12x/s (latest value wins)
+    let volumeTimer = null;
+    function sendVolumeSoon() {
+      if (volumeTimer) { return; }
+      volumeTimer = setTimeout(function () {
+        volumeTimer = null;
+        pywebview.api.set_volume(volume);
+      }, 80);
+    }
+
+    function toast(text) {
+      const t = el('toast');
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(function () { t.classList.remove('show'); }, 1500);
+    }
+
+    async function copyLink() {
+      const ok = await pywebview.api.copy_link();
+      toast(ok ? 'Link copied ✓' : 'No link for this track');
+    }
+
+    function setMini(on) {
+      el('card').classList.toggle('mini', on);
+      pywebview.api.set_mini(on);
+      // widths change with the layout, so re-measure the scrolling title
+      setTimeout(updateMarquee, 50);
+    }
+
     function applyTrack(track) {
       if (track) {
+        lastMusicAt = performance.now();
+        el('card').classList.remove('idle');
+        if (!volumeDragging && performance.now() - volumeSetAt > 3000) {
+          volume = track.volume;
+          showVolume();
+        }
         setText(track.title, track.artist, track.album);
         setCover(track.cover_url);
         isPlaying = track.is_playing;
@@ -151,6 +236,9 @@
         progressMs = track.progress_ms;
         durationMs = track.duration_ms;
       } else {
+        if (performance.now() - lastMusicAt > IDLE_AFTER_MS) {
+          el('card').classList.add('idle');
+        }
         setText('No music yet', 'Open Spotify', 'and play something');
         setCover(null);
         isPlaying = false;
@@ -222,6 +310,73 @@
       pywebview.api.quit();
     });
 
+    // Click the cover -> bring Spotify to the front
+    el('cover-box').addEventListener('click', function () {
+      pywebview.api.activate_spotify();
+    });
+
+    el('link').addEventListener('click', copyLink);
+
+    // Volume: click or drag on the slider, or scroll anywhere on the card
+    function volumeFromEvent(event) {
+      const r = el('vol-bar').getBoundingClientRect();
+      return ((event.clientX - r.left) / r.width) * 100;
+    }
+    el('vol-bar').addEventListener('mousedown', function (event) {
+      volumeDragging = true;
+      setVolume(volumeFromEvent(event));
+    });
+    document.addEventListener('mousemove', function (event) {
+      if (volumeDragging) { setVolume(volumeFromEvent(event)); }
+    });
+    document.addEventListener('mouseup', function () { volumeDragging = false; });
+    el('card').addEventListener('wheel', function (event) {
+      event.preventDefault();
+      setVolume(volume + (event.deltaY < 0 ? 3 : -3));
+    }, { passive: false });
+
+    // Double-click the background to switch full <-> mini bar
+    document.querySelector('.drag').addEventListener('dblclick', function () {
+      setMini(!el('card').classList.contains('mini'));
+    });
+
+    // --- Hotkeys (work while the widget is the focused window) ---------
+    document.addEventListener('keydown', function (event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) { return; }
+      const key = event.key;
+      const lower = key.toLowerCase();
+      // Swallow the key ourselves: otherwise macOS plays its "error" beep
+      // for keys the web view doesn't handle natively
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '?', 'Escape', ' '].includes(key) ||
+          ['n', 'p', 's', 'r', 'l', 'm', 'q'].includes(lower)) {
+        event.preventDefault();
+      }
+      if (key === ' ') {
+        event.preventDefault();
+        el('play').click();
+      } else if (key === 'ArrowRight' || key === 'ArrowLeft') {
+        event.preventDefault();
+        if (durationMs > 0) {
+          progressMs = Math.min(Math.max(currentMs() + (key === 'ArrowRight' ? 5000 : -5000), 0), durationMs);
+          lastSync = performance.now();
+          pywebview.api.seek(progressMs / 1000);
+        }
+      } else if (key === 'ArrowUp') {
+        event.preventDefault(); setVolume(volume + 5);
+      } else if (key === 'ArrowDown') {
+        event.preventDefault(); setVolume(volume - 5);
+      } else if (lower === 'n') { el('next').click();
+      } else if (lower === 'p') { el('prev').click();
+      } else if (lower === 's') { el('shuffle').click();
+      } else if (lower === 'r') { el('repeat').click();
+      } else if (lower === 'l') { copyLink();
+      } else if (lower === 'm') { setMini(!el('card').classList.contains('mini'));
+      } else if (key === '?') { el('keys').classList.toggle('show');
+      } else if (key === 'Escape') { el('keys').classList.remove('show');
+      } else if (lower === 'q') { pywebview.api.quit();
+      }
+    });
+
     el('cover').addEventListener('load', function () {
       el('cover').classList.add('loaded');
     });
@@ -239,6 +394,9 @@
       if (config.poster) {
         el('poster').src = config.poster;
         el('poster').hidden = false;
+      }
+      if (config.mini) {
+        el('card').classList.add('mini');
       }
       if (config.gif) {
         el('gif').src = config.gif;
