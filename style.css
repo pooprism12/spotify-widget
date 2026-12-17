@@ -435,17 +435,18 @@ body {
 
 .card.mini #prev,
 .card.mini #next {
-  top: 24px; width: 30px; height: 32px;
-  border-radius: 8px;
+  top: 29px; width: 22px; height: 22px;
+  border-radius: 6px;
   background-color: rgba(0, 0, 0, 0.07);
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 14px 14px;
+  background-size: 10px 10px;
 }
-.card.mini #prev { left: 298px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='2.5' y='3' width='2' height='10' rx='.6'/><path d='M13.5 3.2v9.6c0 .5-.5.8-1 .5L6 8.5c-.4-.3-.4-.7 0-1l6.5-4.8c.5-.3 1 0 1 .5z'/></svg>"); }
-.card.mini #next { left: 376px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='11.5' y='3' width='2' height='10' rx='.6'/><path d='M2.5 3.2v9.6c0 .5.5.8 1 .5L10 8.5c.4-.3.4-.7 0-1L3.5 2.7c-.5-.3-1 0-1 .5z'/></svg>"); }
+.card.mini #prev { left: 306px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='2.5' y='3' width='2' height='10' rx='.6'/><path d='M13.5 3.2v9.6c0 .5-.5.8-1 .5L6 8.5c-.4-.3-.4-.7 0-1l6.5-4.8c.5-.3 1 0 1 .5z'/></svg>"); }
+.card.mini #next { left: 380px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23111'><rect x='11.5' y='3' width='2' height='10' rx='.6'/><path d='M2.5 3.2v9.6c0 .5.5.8 1 .5L10 8.5c.4-.3.4-.7 0-1L3.5 2.7c-.5-.3-1 0-1 .5z'/></svg>"); }
 .card.mini #prev:hover, .card.mini #next:hover { background-color: rgba(0, 0, 0, 0.14); }
-.card.mini #play { left: 332px; top: 20px; width: 40px; height: 40px; }
+.card.mini #play { left: 338px; top: 21px; width: 34px; height: 34px; }
+.card.mini #play svg { width: 16px; height: 16px; }
 .card.mini .close { right: 4px; top: 4px; }
 .card.mini .toast { bottom: 4px; }
 
